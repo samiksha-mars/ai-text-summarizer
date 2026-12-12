@@ -53,9 +53,11 @@ def has_credentials(client):
 
 
 def read_input(path, stdin=sys.stdin):
+    """Return the text of `path`, or of stdin when `path` is None or "-"."""
     if path in (None, "-"):
         return stdin.read()
-    with open(path, encoding="utf-8") as f:
+    # utf-8-sig drops the byte-order mark some editors (e.g. Notepad) write.
+    with open(path, encoding="utf-8-sig") as f:
         return f.read()
 
 

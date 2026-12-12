@@ -1,6 +1,7 @@
 """Tests use a fake client, so they run without an API key or the anthropic package."""
 
 import io
+import os
 import sys
 import tempfile
 import types
@@ -85,10 +86,21 @@ class ReadInputTest(unittest.TestCase):
     def test_reads_stdin(self):
         self.assertEqual(read_input(None, stdin=io.StringIO("piped")), "piped")
 
+    def write_temp(self, data):
+        with tempfile.NamedTemporaryFile("wb", suffix=".txt", delete=False) as f:
+            f.write(data)
+        self.addCleanup(os.remove, f.name)
+        return f.name
+
     def test_reads_file(self):
-        with tempfile.NamedTemporaryFile("w", suffix=".txt", delete=False) as f:
-            f.write("from file")
-        self.assertEqual(read_input(f.name), "from file")
+        self.assertEqual(read_input(self.write_temp(b"from file")), "from file")
+
+    def test_drops_byte_order_mark(self):
+        self.assertEqual(read_input(self.write_temp(b"\xef\xbb\xbfcaf\xc3\xa9")), "caf\u00e9")
+
+    def test_file_with_only_byte_order_mark_is_empty(self):
+        with self.assertRaises(ValueError):
+            build_prompt(read_input(self.write_temp(b"\xef\xbb\xbf \n")))
 
 
 class CredentialsTest(unittest.TestCase):
