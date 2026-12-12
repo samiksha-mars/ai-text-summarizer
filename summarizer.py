@@ -80,8 +80,16 @@ def read_input(path, stdin=None):
         raise ValueError(f"{source} is not UTF-8 text (bad byte at position {e.start})") from None
 
 
+class ArgumentParser(argparse.ArgumentParser):
+    """Exit with 1 on bad arguments, as exit code 2 means Claude declined."""
+
+    def error(self, message):
+        self.print_usage(sys.stderr)
+        self.exit(1, f"{self.prog}: error: {message}\n")
+
+
 def main(argv=None):
-    parser = argparse.ArgumentParser(description="Summarize a text file with Claude.")
+    parser = ArgumentParser(description="Summarize a text file with Claude.")
     parser.add_argument("file", nargs="?", help="text file to summarize (default: stdin)")
     parser.add_argument("-s", "--style", choices=sorted(STYLES), default="bullets")
     parser.add_argument("-w", "--max-words", type=int, help="maximum length of the summary")

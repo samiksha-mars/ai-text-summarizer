@@ -39,8 +39,8 @@ Example output:
 - Construction starts next spring, with resident workshops before designs are finalized.
 ```
 
-Exit codes: `0` success, `1` input or API error (including a summary that came back
-cut off or empty), `2` Claude declined to summarize.
+Exit codes: `0` success, `1` bad arguments, input or API error (including a summary
+that came back cut off or empty), `2` Claude declined to summarize.
 
 ## Configuration
 

@@ -60,6 +60,15 @@ class BuildPromptTest(unittest.TestCase):
             self.assertEqual(main([SAMPLE, "--max-words", "0"]), 1)
         self.assertIn("--max-words", stderr.getvalue())
 
+    def test_cli_usage_errors_exit_1_not_the_refusal_code(self):
+        for argv in ([SAMPLE, "--style", "haiku"], [SAMPLE, "--max-words", "ten"],
+                     [SAMPLE, "extra.txt"]):
+            with self.subTest(argv=argv), redirect_stderr(io.StringIO()) as stderr:
+                with self.assertRaises(SystemExit) as cm:
+                    main(argv)
+                self.assertEqual(cm.exception.code, 1)
+                self.assertIn("usage:", stderr.getvalue())
+
 
 class SummarizeTest(unittest.TestCase):
 
