@@ -6,12 +6,12 @@ import sys
 import tempfile
 import types
 import unittest
-from contextlib import redirect_stderr
+from contextlib import redirect_stderr, redirect_stdout
 from pathlib import Path
 from unittest import mock
 
-from summarizer import (MODEL, SummaryRefused, build_prompt, has_credentials, main,
-                        read_input, summarize)
+from summarizer import (MODEL, SummaryIncomplete, SummaryRefused, build_prompt,
+                        has_credentials, main, read_input, summarize)
 
 SAMPLE = str(Path(__file__).with_name("sample_article.txt"))
 
@@ -79,6 +79,25 @@ class SummarizeTest(unittest.TestCase):
     def test_refusal_raises(self):
         with self.assertRaises(SummaryRefused):
             summarize(FakeClient("", stop_reason="refusal"), "doc")
+
+    def test_truncated_summary_raises(self):
+        with self.assertRaisesRegex(SummaryIncomplete, "cut off"):
+            summarize(FakeClient("- The council voted to", stop_reason="max_tokens"), "doc")
+
+    def test_empty_summary_raises(self):
+        with self.assertRaisesRegex(SummaryIncomplete, "empty"):
+            summarize(FakeClient("  \n"), "doc")
+
+    def test_cli_exits_1_without_printing_incomplete_summary(self):
+        client = FakeClient("- The council voted to", stop_reason="max_tokens")
+        client.api_key = "sk-test"
+        fake_anthropic = types.SimpleNamespace(Anthropic=lambda: client)
+        stdout, stderr = io.StringIO(), io.StringIO()
+        with (mock.patch.dict(sys.modules, anthropic=fake_anthropic),
+              redirect_stdout(stdout), redirect_stderr(stderr)):
+            self.assertEqual(main([SAMPLE]), 1)
+        self.assertEqual(stdout.getvalue(), "")
+        self.assertIn("cut off", stderr.getvalue())
 
 
 class ReadInputTest(unittest.TestCase):

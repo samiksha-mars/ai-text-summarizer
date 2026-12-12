@@ -20,6 +20,10 @@ class SummaryRefused(Exception):
     """Raised when Claude declines to summarize the text."""
 
 
+class SummaryIncomplete(Exception):
+    """Raised when Claude's reply is cut off or holds no summary."""
+
+
 def build_prompt(text, style="bullets", max_words=None):
     if style not in STYLES:
         raise ValueError(f"unknown style {style!r}, choose from {', '.join(STYLES)}")
@@ -44,7 +48,12 @@ def summarize(client, text, style="bullets", max_words=None):
     )
     if response.stop_reason == "refusal":
         raise SummaryRefused("Claude declined to summarize this text.")
-    return "".join(block.text for block in response.content if block.type == "text").strip()
+    if response.stop_reason == "max_tokens":
+        raise SummaryIncomplete(f"The summary was cut off at the {MAX_TOKENS}-token output limit.")
+    summary = "".join(block.text for block in response.content if block.type == "text").strip()
+    if not summary:
+        raise SummaryIncomplete("Claude returned an empty summary. Try again.")
+    return summary
 
 
 def has_credentials(client):
@@ -102,6 +111,9 @@ def main(argv=None):
     except SummaryRefused as e:
         print(e, file=sys.stderr)
         return 2
+    except SummaryIncomplete as e:
+        print(e, file=sys.stderr)
+        return 1
     except anthropic.AuthenticationError:
         print("Authentication failed. Set a valid ANTHROPIC_API_KEY.", file=sys.stderr)
         return 1
