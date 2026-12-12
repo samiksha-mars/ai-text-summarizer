@@ -86,6 +86,28 @@ class ReadInputTest(unittest.TestCase):
     def test_reads_stdin(self):
         self.assertEqual(read_input(None, stdin=io.StringIO("piped")), "piped")
 
+    def test_decodes_stdin_bytes_as_utf8(self):
+        # A Latin-1 locale would decode these bytes as "cafÃ©".
+        stdin = io.TextIOWrapper(io.BytesIO(b"\xef\xbb\xbfcaf\xc3\xa9"), encoding="latin-1")
+        self.assertEqual(read_input("-", stdin=stdin), "caf\u00e9")
+
+    def test_rejects_invalid_utf8_on_stdin(self):
+        stdin = io.TextIOWrapper(io.BytesIO(b"caf\xe9"), errors="surrogateescape")
+        with self.assertRaisesRegex(ValueError, "standard input is not UTF-8 text"):
+            read_input(None, stdin=stdin)
+
+    def test_rejects_invalid_utf8_in_file(self):
+        path = self.write_temp(b"caf\xe9")
+        with self.assertRaisesRegex(ValueError, f"{path} is not UTF-8 text"):
+            read_input(path)
+
+    def test_cli_reports_invalid_utf8_on_stdin(self):
+        stdin = io.TextIOWrapper(io.BytesIO(b"caf\xe9"), errors="surrogateescape")
+        stderr = io.StringIO()
+        with mock.patch("sys.stdin", stdin), redirect_stderr(stderr):
+            self.assertEqual(main([]), 1)
+        self.assertIn("not UTF-8 text", stderr.getvalue())
+
     def write_temp(self, data):
         with tempfile.NamedTemporaryFile("wb", suffix=".txt", delete=False) as f:
             f.write(data)

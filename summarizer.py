@@ -52,13 +52,23 @@ def has_credentials(client):
     return any(getattr(client, name, None) for name in ("api_key", "auth_token", "credentials"))
 
 
-def read_input(path, stdin=sys.stdin):
-    """Return the text of `path`, or of stdin when `path` is None or "-"."""
-    if path in (None, "-"):
-        return stdin.read()
-    # utf-8-sig drops the byte-order mark some editors (e.g. Notepad) write.
-    with open(path, encoding="utf-8-sig") as f:
-        return f.read()
+def read_input(path, stdin=None):
+    """Return the UTF-8 text of `path`, or of stdin when `path` is None or "-"."""
+    from_stdin = path in (None, "-")
+    try:
+        if not from_stdin:
+            # utf-8-sig drops the byte-order mark some editors (e.g. Notepad) write.
+            with open(path, encoding="utf-8-sig") as f:
+                return f.read()
+        stdin = stdin or sys.stdin
+        if not hasattr(stdin, "buffer"):  # already decoded, e.g. io.StringIO
+            return stdin.read()
+        # Decode the bytes ourselves: sys.stdin follows the locale and smuggles
+        # invalid bytes through as surrogates, which crash the API client later.
+        return stdin.buffer.read().decode("utf-8-sig")
+    except UnicodeDecodeError as e:
+        source = "standard input" if from_stdin else path
+        raise ValueError(f"{source} is not UTF-8 text (bad byte at position {e.start})") from None
 
 
 def main(argv=None):
